@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Follow Check</title>
+<meta name="description" content="See who doesn't follow you back and who unfollowed you. Works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png" type="image/png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Follow Check">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
+<style>
+  :root{
+    --bg:#f6f5f2; --card:#fff; --ink:#1c1b19; --muted:#6b6862; --line:#e4e1da;
+    --accent:#c2410c; --accent-soft:#fdeee5; --good:#15803d; --bad:#b91c1c; --chip:#f0eee9;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#141412; --card:#1d1c1a; --ink:#ecebe7; --muted:#9c988f; --line:#2f2d29;
+      --accent:#fb923c; --accent-soft:#2c1f15; --good:#4ade80; --bad:#f87171; --chip:#26241f; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  main{max-width:880px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}
+  .install{background:var(--accent-soft);border-color:var(--accent)}
+  button,.stat,.drop{-webkit-tap-highlight-color:transparent}
+  input[type=search]{font-size:16px} /* stops iPhone zooming in */
+  h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
+  h2{font-size:17px;margin:0 0 10px}
+  p{margin:0 0 10px}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+  .badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:26px;text-align:center;cursor:pointer;transition:.15s}
+  .drop.over,.drop:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .drop strong{display:block;font-size:16px;margin-bottom:4px}
+  button,.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:9px;padding:7px 12px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.link{border:none;background:none;color:var(--accent);padding:0;text-decoration:underline}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:640px){.grid2{grid-template-columns:1fr}}
+  textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);
+    border:1px solid var(--line);border-radius:9px;padding:8px}
+  input[type=search],select{font:inherit;font-size:14px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  input[type=search]{flex:1;min-width:160px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+  .stat{border:1px solid var(--line);border-radius:11px;padding:10px 12px;cursor:pointer;background:var(--card)}
+  .stat.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .stat .n{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+  .stat .l{font-size:12.5px;color:var(--muted)}
+  .stat.bad .n{color:var(--bad)} .stat.good .n{color:var(--good)}
+  ul.list{list-style:none;margin:12px 0 0;padding:0;columns:2;column-gap:18px}
+  @media (max-width:640px){ul.list{columns:1}}
+  ul.list li{break-inside:avoid;padding:6px 2px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+  ul.list a{color:var(--ink);text-decoration:none;font-weight:500}
+  ul.list a:hover{color:var(--accent)}
+  .empty{padding:20px;text-align:center;color:var(--muted)}
+  details summary{cursor:pointer;font-weight:600}
+  ol{padding-left:20px;margin:6px 0}
+  ol li{margin:3px 0}
+  .hist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .hist{list-style:none;padding:0;margin:8px 0 0}
+  .msg{margin-top:10px;font-size:14px}
+  .msg.err{color:var(--bad)} .msg.ok{color:var(--good)}
+  .hidden{display:none}
+  code{background:var(--chip);padding:1px 5px;border-radius:5px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Follow Check</h1>
+  <p class="muted">See who doesn't follow you back, and who unfollowed you since last time. <span class="badge">100% offline</span></p>
+  <p class="muted small">No login, no password. Your files are read inside this page and never leave your device.</p>
+
+  <div id="installCard" class="card install hidden">
+    <h2>📲 Add this to your Home Screen</h2>
+    <p class="small">Tap the <b>Share</b> button in Safari (square with an arrow ↑), then <b>Add to Home Screen</b> → <b>Add</b>. After that, open it from the icon: it works with no internet.</p>
+    <button class="link small" id="installDismiss">Hide this</button>
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>Step 1 · Get your followers file from Instagram (free, takes a few minutes)</summary>
+      <ol class="small">
+        <li>Open the <b>Instagram app</b> → your <b>Profile</b> → ☰ menu (top right) → <b>Accounts Center</b>.</li>
+        <li><b>Your information and permissions</b> → <b>Download your information</b> (may be called <b>Export your information</b>).</li>
+        <li>Create the export for your Instagram account → <b>Export to device</b>.</li>
+        <li><b>Customize information</b>: untick everything except <b>Followers and following</b>.</li>
+        <li>Date range: <b>All time</b> · Format: <b>JSON</b> (HTML also works) → <b>Start export</b>.</li>
+        <li>Instagram notifies you when it's ready (usually minutes, sometimes a few hours). Tap <b>Download</b>; on iPhone the <code>.zip</code> goes to <b>Files → Downloads</b>. No need to unzip it.</li>
+      </ol>
+      <p class="small muted">Do this again every week or month. Each time you load a new file, this page compares it with the last one you saved and shows who unfollowed you.</p>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Step 2 · Load the file</h2>
+    <div id="drop" class="drop" tabindex="0">
+      <strong>Tap to choose the Instagram .zip</strong>
+      <span class="muted small">On a computer you can also drop it here. Also accepts the unzipped <code>followers_1.json</code> + <code>following.json</code> (or the .html versions)</span>
+    </div>
+    <input id="file" type="file" multiple class="hidden">
+    <div id="msg" class="msg"></div>
+    <details style="margin-top:12px">
+      <summary class="small">Other app (TikTok, X, etc.)? Paste usernames instead</summary>
+      <div class="grid2" style="margin-top:10px">
+        <div><div class="small muted">Your followers (one per line)</div><textarea id="pFollowers" placeholder="ali_123&#10;sara.k"></textarea></div>
+        <div><div class="small muted">Accounts you follow (one per line)</div><textarea id="pFollowing" placeholder="ali_123&#10;some.brand"></textarea></div>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="pasteGo" class="primary">Compare</button></div>
+    </details>
+  </div>
+
+  <div id="results" class="card hidden">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Results</h2>
+      <span id="baselineInfo" class="small muted"></span>
+    </div>
+    <div class="stats" id="stats" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:14px">
+      <input id="q" type="search" placeholder="Search username…">
+      <button id="copyBtn">Copy list</button>
+      <button id="csvBtn">Save CSV</button>
+    </div>
+    <p id="listHint" class="small muted" style="margin-top:10px"></p>
+    <ul id="list" class="list"></ul>
+    <div class="row" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+      <button id="saveSnap" class="primary">Save as today's snapshot</button>
+      <span class="small muted">Save it so next time you can see who unfollowed you.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Saved snapshots</h2>
+    <p class="small muted">Stored only in this browser. "Unfollowed you" is worked out by comparing with the snapshot chosen here.</p>
+    <div class="row">
+      <label class="small">Compare against</label>
+      <select id="baseSel"></select>
+    </div>
+    <ul id="hist" class="hist"></ul>
+    <div class="row" style="margin-top:10px">
+      <button id="expSnaps">Back up snapshots (file)</button>
+      <button id="impSnapsBtn">Restore backup</button>
+      <input id="impSnaps" type="file" class="hidden">
+    </div>
+  </div>
+
+  <p class="small muted" style="margin-top:18px">Everything stays on this phone. Profile links only open when you're online. If you delete the Home Screen icon, your saved snapshots go with it, so use “Back up snapshots” now and then.</p>
+</main>
+
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const STORE = "followcheck.snapshots.v1";
+let current = null;          // {followers:Set, following:Set, source:string}
+let activeTab = "notBack";
+let lastLists = {};
+
+/* ---------- username helpers ---------- */
+function cleanName(s){
+  if(!s) return "";
+  s = String(s).trim();
+  const m = s.match(/instagram\.com\/(?:_u\/)?([A-Za-z0-9._]+)/i);
+  if(m) s = m[1];
+  s = s.replace(/^@/,"").replace(/[\/?#].*$/,"").trim().toLowerCase();
+  return /^[a-z0-9._]{1,40}$/.test(s) ? s : "";
+}
+function namesFromText(t){
+  const out = new Set();
+  for(const line of t.split(/[\n,;\s]+/)){ const n = cleanName(line); if(n) out.add(n); }
+  return out;
+}
+
+/* ---------- Instagram JSON / HTML parsing ---------- */
+function namesFromJSON(data){
+  const out = new Set();
+  const walk = (node, parentTitle) => {
+    if(Array.isArray(node)){ node.forEach(x => walk(x, parentTitle)); return; }
+    if(!node || typeof node !== "object") return;
+    if(Array.isArray(node.string_list_data)){
+      let got = false;
+      for(const it of node.string_list_data){
+        const n = cleanName(it && it.value) || cleanName(node.title) || cleanName(it && it.href);
+        if(n){ out.add(n); got = true; }
+      }
+      if(!got){ const n = cleanName(node.title); if(n) out.add(n); }
+      return;
+    }
+    for(const k in node) walk(node[k], node.title);
+  };
+  walk(data);
+  return out;
+}
+function namesFromHTML(html){
+  const out = new Set();
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll('a[href*="instagram.com/"]').forEach(a => {
+    const n = cleanName(a.getAttribute("href")) || cleanName(a.textContent);
+    if(n) out.add(n);
+  });
+  return out;
+}
+function kindOf(path){
+  const name = path.split("/").pop().toLowerCase();
+  if(/^followers(_\d+)?\.(json|html)$/.test(name)) return "followers";
+  if(/^following\.(json|html)$/.test(name)) return "following";
+  return null;
+}
+function parseByName(path, text){
+  if(/\.json$/i.test(path)){
+    try { return namesFromJSON(JSON.parse(text)); } catch(e){ throw new Error("Could not read " + path); }
+  }
+  return namesFromHTML(text);
+}
+
+/* ---------- minimal ZIP reader (no libraries, works offline) ---------- */
+async function readSlice(file, start, end){ return new Uint8Array(await file.slice(start, end).arrayBuffer()); }
+async function unzipWanted(file, wantFn){
+  const size = file.size;
+  const tailLen = Math.min(size, 65557);
+  const tail = await readSlice(file, size - tailLen, size);
+  const dv = new DataView(tail.buffer);
+  let eocd = -1;
+  for(let i = tail.length - 22; i >= 0; i--){ if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; } }
+  if(eocd < 0) throw new Error("This doesn't look like a valid .zip file.");
+  let count = dv.getUint16(eocd + 10, true);
+  let cdSize = dv.getUint32(eocd + 12, true);
+  let cdOff = dv.getUint32(eocd + 16, true);
+  if(cdOff === 0xFFFFFFFF || count === 0xFFFF){
+    // ZIP64: read the zip64 end record via its locator
+    const loc = eocd - 20;
+    if(loc < 0 || dv.getUint32(loc, true) !== 0x07064b50) throw new Error("Zip too large. Re-download with only “Followers and following” ticked.");
+    const z64off = Number(dv.getBigUint64(loc + 8, true));
+    const z = await readSlice(file, z64off, z64off + 56);
+    const zv = new DataView(z.buffer);
+    count = Number(zv.getBigUint64(32, true));
+    cdSize = Number(zv.getBigUint64(40, true));
+    cdOff = Number(zv.getBigUint64(48, true));
+  }
+  const cd = await readSlice(file, cdOff, cdOff + cdSize);
+  const cv = new DataView(cd.buffer);
+  const dec = new TextDecoder();
+  const results = [];
+  let p = 0;
+  for(let i = 0; i < count && p + 46 <= cd.length; i++){
+    if(cv.getUint32(p, true) !== 0x02014b50) break;
+    const method = cv.getUint16(p + 10, true);
+    let csize = cv.getUint32(p + 20, true);
+    const nlen = cv.getUint16(p + 28, true), xlen = cv.getUint16(p + 30, true), clen = cv.getUint16(p + 32, true);
+    let lho = cv.getUint32(p + 42, true);
+    const name = dec.decode(cd.subarray(p + 46, p + 46 + nlen));
+    if(csize === 0xFFFFFFFF || lho === 0xFFFFFFFF){
+      let q = p + 46 + nlen; const qe = q + xlen;
+      while(q + 4 <= qe){
+        const id = cv.getUint16(q, true), len = cv.getUint16(q + 2, true);
+        if(id === 1){
+          let r = q + 4;
+          if(cv.getUint32(p + 24, true) === 0xFFFFFFFF) r += 8;
+          if(csize === 0xFFFFFFFF){ csize = Number(cv.getBigUint64(r, true)); r += 8; }
+          if(lho === 0xFFFFFFFF){ lho = Number(cv.getBigUint64(r, true)); }
+        }
+        q += 4 + len;
+      }
+    }
+    p += 46 + nlen + xlen + clen;
+    if(!wantFn(name)) continue;
+    const lh = await readSlice(file, lho, lho + 30);
+    const lv = new DataView(lh.buffer);
+    const start = lho + 30 + lv.getUint16(26, true) + lv.getUint16(28, true);
+    const raw = await readSlice(file, start, start + csize);
+    let bytes;
+    if(method === 0) bytes = raw;
+    else if(method === 8){
+      if(typeof DecompressionStream === "undefined") throw new Error("This browser is too old to open zips. Unzip it first and load the .json files.");
+      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else throw new Error("Unsupported zip compression in " + name);
+    results.push({ name, text: dec.decode(bytes) });
+  }
+  return results;
+}
+
+/* ---------- loading ---------- */
+function setMsg(t, cls){ const m = $("#msg"); m.textContent = t; m.className = "msg " + (cls || ""); }
+
+async function handleFiles(fileList){
+  const files = [...fileList];
+  if(!files.length) return;
+  setMsg("Reading…");
+  const followers = new Set(), following = new Set();
+  let foundF = false, foundG = false;
+  try{
+    for(const f of files){
+      let entries = [];
+      if(/\.zip$/i.test(f.name) || f.type.includes("zip")){
+        entries = await unzipWanted(f, n => !!kindOf(n));
+      } else {
+        entries = [{ name: f.name, text: await f.text() }];
+      }
+      for(const e of entries){
+        const k = kindOf(e.name);
+        if(!k) continue;
+        const set = parseByName(e.name, e.text);
+        if(k === "followers"){ foundF = true; set.forEach(n => followers.add(n)); }
+        else { foundG = true; set.forEach(n => following.add(n)); }
+      }
+    }
+    if(!foundF || !foundG){
+      const missing = [!foundF && "followers", !foundG && "following"].filter(Boolean).join(" and ");
+      throw new Error("Couldn't find your " + missing + " list. Make sure “Followers and following” was ticked in the Instagram download (or load both files).");
+    }
+    current = { followers, following, source: files.map(f => f.name).join(", ") };
+    setMsg(`Loaded ${followers.size} followers and ${following.size} following.`, "ok");
+    render();
+  } catch(err){ setMsg(err.message || String(err), "err"); }
+}
+
+/* ---------- snapshots ---------- */
+function loadSnaps(){ try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch(e){ return []; } }
+function saveSnaps(s){
+  try { localStorage.setItem(STORE, JSON.stringify(s)); return true; }
+  catch(e){ setMsg("This browser won't keep data for local files. Use “Back up snapshots” to save to a file instead.", "err"); return false; }
+}
+function fmtDate(ts){ return new Date(ts).toLocaleString(undefined, { dateStyle:"medium", timeStyle:"short" }); }
+let baseId = null;
+function renderSnaps(){
+  const snaps = loadSnaps().sort((a,b) => b.date - a.date);
+  const sel = $("#baseSel");
+  if(baseId && !snaps.some(s => s.id === baseId)) baseId = null;
+  if(!baseId && snaps.length) baseId = snaps[0].id;
+  sel.innerHTML = snaps.length ? "" : '<option value="">No snapshots yet</option>';
+  snaps.forEach(s => {
+    const o = document.createElement("option");
+    o.value = s.id; o.textContent = `${fmtDate(s.date)} — ${s.followers.length} followers`;
+    if(s.id === baseId) o.selected = true;
+    sel.appendChild(o);
+  });
+  const ul = $("#hist"); ul.innerHTML = "";
+  if(!snaps.length){ ul.innerHTML = '<li class="small muted">Nothing saved yet. Load your file, then press “Save as today&rsquo;s snapshot”.</li>'; }
+  snaps.forEach(s => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="small"><b></b> · <span class="muted"></span></span>`;
+    li.querySelector("b").textContent = fmtDate(s.date);
+    li.querySelector(".muted").textContent = `${s.followers.length} followers · ${s.following.length} following`;
+    const del = document.createElement("button"); del.className = "link small"; del.textContent = "Delete";
+    del.onclick = () => { if(confirm("Delete this snapshot?")){ saveSnaps(loadSnaps().filter(x => x.id !== s.id)); renderSnaps(); render(); } };
+    li.appendChild(del); ul.appendChild(li);
+  });
+}
+function baseline(){ return loadSnaps().find(s => s.id === baseId) || null; }
+
+/* ---------- compute + render ---------- */
+const TABS = [
+  { key:"notBack",   label:"Don't follow you back", cls:"bad",  hint:"You follow them, they don't follow you." },
+  { key:"unfollowed",label:"Unfollowed you",        cls:"bad",  hint:"Followed you in the saved snapshot, not anymore (or the account was deleted / renamed)." },
+  { key:"newF",      label:"New followers",         cls:"good", hint:"Follow you now, didn't in the saved snapshot." },
+  { key:"fans",      label:"You don't follow back", cls:"",     hint:"They follow you, you don't follow them." },
+  { key:"mutual",    label:"Mutual",                cls:"",     hint:"You follow each other." },
+];
+function sorted(it){ return [...it].sort(); }
+function render(){
+  if(!current){ $("#results").classList.add("hidden"); return; }
+  $("#results").classList.remove("hidden");
+  const { followers:F, following:G } = current;
+  const base = baseline();
+  const BF = base ? new Set(base.followers) : null;
+  lastLists = {
+    notBack:   sorted([...G].filter(n => !F.has(n))),
+    fans:      sorted([...F].filter(n => !G.has(n))),
+    mutual:    sorted([...F].filter(n => G.has(n))),
+    unfollowed: BF ? sorted([...BF].filter(n => !F.has(n))) : null,
+    newF:      BF ? sorted([...F].filter(n => !BF.has(n))) : null,
+  };
+  $("#baselineInfo").textContent = base ? `Compared with snapshot from ${fmtDate(base.date)}` : "No saved snapshot yet — save one to track unfollowers";
+  const st = $("#stats"); st.innerHTML = "";
+  TABS.forEach(t => {
+    const d = document.createElement("div");
+    d.className = `stat ${t.cls} ${t.key === activeTab ? "active" : ""}`;
+    const list = lastLists[t.key];
+    d.innerHTML = `<div class="n"></div><div class="l"></div>`;
+    d.querySelector(".n").textContent = list ? list.length : "—";
+    d.querySelector(".l").textContent = t.label;
+    d.onclick = () => { activeTab = t.key; render(); };
+    st.appendChild(d);
+  });
+  renderList();
+}
+function renderList(){
+  const t = TABS.find(x => x.key === activeTab);
+  const list = lastLists[activeTab];
+  const q = $("#q").value.trim().toLowerCase();
+  const ul = $("#list"); ul.innerHTML = "";
+  $("#listHint").textContent = t.hint;
+  if(!list){ ul.innerHTML = '<li class="empty" style="display:block">Save a snapshot today, then load a new download later to see this.</li>'; return; }
+  const shown = q ? list.filter(n => n.includes(q)) : list;
+  if(!shown.length){ ul.innerHTML = '<li class="empty" style="display:block">Nobody here 🎉</li>'; return; }
+  const frag = document.createDocumentFragment();
+  shown.forEach(n => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = "https://www.instagram.com/" + encodeURIComponent(n) + "/";
+    a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "@" + n;
+    li.appendChild(a); frag.appendChild(li);
+  });
+  ul.appendChild(frag);
+}
+
+/* ---------- actions ---------- */
+async function download(name, text, type){
+  try{
+    const file = new File([text], name, { type });
+    if(navigator.canShare && navigator.canShare({ files:[file] }) && /iPhone|iPad|iPod/.test(navigator.userAgent)){
+      await navigator.share({ files:[file], title:name }); return;
+    }
+  } catch(e){ if(e && e.name === "AbortError") return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const drop = $("#drop"), fileIn = $("#file");
+drop.onclick = () => fileIn.click();
+drop.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); fileIn.click(); } };
+fileIn.onchange = () => { handleFiles(fileIn.files); fileIn.value = ""; };
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => handleFiles(e.dataTransfer.files));
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+
+$("#pasteGo").onclick = () => {
+  const F = namesFromText($("#pFollowers").value), G = namesFromText($("#pFollowing").value);
+  if(!F.size && !G.size){ setMsg("Paste at least one list first.", "err"); return; }
+  current = { followers:F, following:G, source:"pasted" };
+  setMsg(`Loaded ${F.size} followers and ${G.size} following.`, "ok");
+  render();
+};
+$("#q").oninput = renderList;
+$("#copyBtn").onclick = async () => {
+  const list = lastLists[activeTab] || [];
+  const text = list.map(n => "@" + n).join("\n");
+  try { await navigator.clipboard.writeText(text); setMsg(`Copied ${list.length} usernames.`, "ok"); }
+  catch(e){ download("list.txt", text, "text/plain"); }
+};
+$("#csvBtn").onclick = () => {
+  const t = TABS.find(x => x.key === activeTab);
+  const list = lastLists[activeTab] || [];
+  download(`${t.key}-${new Date().toISOString().slice(0,10)}.csv`, "username,profile\n" + list.map(n => `${n},https://www.instagram.com/${n}/`).join("\n"), "text/csv");
+};
+$("#saveSnap").onclick = () => {
+  if(!current) return;
+  const snaps = loadSnaps();
+  const s = { id: String(Date.now()), date: Date.now(), followers: sorted(current.followers), following: sorted(current.following) };
+  snaps.push(s);
+  if(saveSnaps(snaps)){ setMsg("Snapshot saved. Next time, load a fresh download to see who unfollowed you.", "ok"); renderSnaps(); }
+};
+$("#baseSel").onchange = e => { baseId = e.target.value || null; render(); };
+$("#expSnaps").onclick = () => download(`follow-check-backup-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(loadSnaps()), "application/json");
+$("#impSnapsBtn").onclick = () => $("#impSnaps").click();
+$("#impSnaps").onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    if(!Array.isArray(data)) throw 0;
+    const have = loadSnaps(); const ids = new Set(have.map(s => s.id));
+    data.filter(s => s && s.id && Array.isArray(s.followers) && Array.isArray(s.following) && !ids.has(s.id)).forEach(s => have.push(s));
+    saveSnaps(have); renderSnaps(); render(); setMsg("Backup restored.", "ok");
+  } catch(_){ setMsg("That isn't a Follow Check backup file.", "err"); }
+  e.target.value = "";
+};
+
+renderSnaps();
+
+/* ---------- install hint + offline support ---------- */
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+if(isIOS && !standalone && !localStorage.getItem("followcheck.hideInstall")) $("#installCard").classList.remove("hidden");
+$("#installDismiss").onclick = () => { $("#installCard").classList.add("hidden"); try{ localStorage.setItem("followcheck.hideInstall","1"); }catch(e){} };
+if("serviceWorker" in navigator && location.protocol !== "file:"){
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+window.__fc = { handleFiles, unzipWanted }; // for testing
+})();
+</script>
+</body>
+</html>
