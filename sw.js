@@ -1,5 +1,5 @@
 // Follow Check offline cache. Bump VERSION whenever you change any file, so phones pick up the update.
-const VERSION = "followcheck-v4";
+const VERSION = "followcheck-v5";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
