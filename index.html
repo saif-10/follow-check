@@ -63,6 +63,7 @@
   a.u:hover{color:var(--accent)}
   .empty{padding:20px;text-align:center;color:var(--muted)}
   details summary{cursor:pointer;font-weight:600}
+  details summary.big{font-size:17px}
   ol{padding-left:20px;margin:6px 0}
   ol li{margin:3px 0}
   .hist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -102,7 +103,7 @@
   <p class="muted small">No login, no password. Your files are read inside this page and never leave your device.</p>
 
   <div id="installCard" class="card install">
-    <details id="installDetails" open>
+    <details id="installDetails">
       <summary id="installSummary">📲 Before you start · Put Follow Check on your Home Screen (one time)</summary>
       <p class="small" style="margin-top:8px">This turns the page into an app on your iPhone. It then works with <b>no internet</b> and keeps your history on the phone.</p>
       <p class="small" style="margin:10px 0 2px"><b>On iPhone (Safari)</b></p>
@@ -116,12 +117,12 @@
       </ol>
       <p class="small" style="margin:10px 0 2px"><b>On Android (Chrome)</b></p>
       <p class="small">Tap the <b>⋮</b> menu (top right) → <b>Add to Home screen</b> or <b>Install app</b> → <b>Install</b>.</p>
-      <p class="small muted" style="margin-top:8px"><b>Good to know:</b> Safari and the Home Screen icon keep <b>separate</b> history, so always use the icon. Deleting the icon deletes its history, so tap <b>Back up history</b> (at the bottom) now and then and keep the file in Files.</p>
+      <p class="small muted" style="margin-top:8px"><b>Good to know:</b> Safari and the Home Screen icon keep <b>separate</b> history, so always use the icon. Deleting the icon deletes its history, so tap <b>Back up history</b> (under <b>Saved exports</b> at the bottom) now and then and keep the file in Files.</p>
     </details>
   </div>
 
   <div class="card">
-    <details id="howto" open>
+    <details id="howto">
       <summary>Step 1 · Get your followers file from Instagram (free, takes a few minutes)</summary>
       <ol class="small">
         <li>Open the <b>Instagram app</b> → your <b>Profile</b> → ☰ menu (top right) → <b>Meta Account</b> (older versions: <b>Accounts Center</b>).</li>
@@ -177,8 +178,9 @@
     </div>
 
     <div class="card">
-      <h2>Right now</h2>
-      <p class="small muted" id="nowInfo"></p>
+      <details id="nowBox">
+      <summary class="big">Right now · who doesn't follow you back, mutuals</summary>
+      <p class="small muted" id="nowInfo" style="margin-top:8px"></p>
       <div class="stats" id="tabs"></div>
       <div class="row" style="margin-top:14px">
         <input id="q" type="search" placeholder="Search username…">
@@ -187,18 +189,21 @@
       </div>
       <p id="listHint" class="small muted" style="margin-top:10px"></p>
       <ul id="list" class="list"></ul>
+      </details>
     </div>
   </div>
 
   <div class="card">
-    <h2>Saved exports</h2>
-    <p class="small muted">Every file you load is saved here automatically (one per day; loading another file from the same day replaces it). Stored only on this device.</p>
+    <details id="savedBox">
+    <summary class="big" id="savedSummary">Saved exports &amp; backup</summary>
+    <p class="small muted" style="margin-top:8px">Every file you load is saved here automatically (one per day; loading another file from the same day replaces it). Stored only on this device.</p>
     <ul id="hist" class="hist"></ul>
     <div class="row" style="margin-top:10px">
       <button id="expSnaps">Back up history (file)</button>
       <button id="impSnapsBtn">Restore backup</button>
       <input id="impSnaps" type="file" class="hidden">
     </div>
+    </details>
   </div>
 
   <p class="small muted" style="margin-top:18px">Everything stays on this phone. Profile links only open when you're online. If you delete the Home Screen icon, your history goes with it, so use “Back up history” now and then.</p>
@@ -489,7 +494,6 @@ async function handleFiles(fileList){
   if(errors.length) lines.push("Skipped: " + errors.join("; "));
   setMsg(lines.join("\n"), errors.length ? "" : "ok");
   feedDays = 20; $("#fq").value = "";
-  if(list.length) $("#howto").open = false;
   renderAll();
   $("#results").scrollIntoView({ behavior:"smooth", block:"start" });
 }
@@ -657,6 +661,7 @@ function renderNow(){
     fans:    [...F].filter(n => !G.has(n)).sort(),
     mutual:  [...F].filter(n => G.has(n)).sort(),
   };
+  $("#nowBox").querySelector("summary").textContent = `Right now · ${lastLists.notBack.length} don't follow you back, ${lastLists.mutual.length} mutual`;
   $("#nowInfo").textContent = `From your latest export (${fmtDay(cache.latest.date)}): ${F.size} followers, ${G.size} following.`;
   const st = $("#tabs"); st.innerHTML = "";
   TABS.forEach(t => {
@@ -686,6 +691,7 @@ function renderSaved(db){
     const list = expand(a);
     list.forEach((s, i) => rows.push({ key, s, prev: list[i - 1] || null }));
   }
+  $("#savedSummary").textContent = rows.length ? `Saved exports (${rows.length}) & backup` : "Saved exports & backup";
   if(!rows.length){ ul.appendChild(el("li", "small muted", "Nothing saved yet. Load your first Instagram export above.")); return; }
   const multi = Object.keys(db.accounts).length > 1;
   rows.sort((p, q) => q.s.date - p.s.date).forEach(({ key, s, prev }) => {
@@ -775,12 +781,9 @@ renderAll();
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 if(standalone){
-  // already running from the Home Screen icon: keep the steps (to show others) but fold them away
-  $("#installDetails").open = false;
+  // already running from the Home Screen icon: keep the steps (to show others)
   $("#installSummary").textContent = "✓ Follow Check is on your Home Screen · how to add it on another phone";
   $("#installCard").classList.remove("install");
-} else if(!isIOS && !/Android/i.test(navigator.userAgent)){
-  $("#installDetails").open = false; // computer: steps are for phones
 }
 if("serviceWorker" in navigator && location.protocol !== "file:"){
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
