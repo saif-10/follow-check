@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Follow Check</title>
-<meta name="description" content="See who doesn't follow you back and who unfollowed you. Works offline.">
+<meta name="description" content="See who followed and who unfollowed your Instagram, day by day. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png" type="image/png">
@@ -17,11 +17,11 @@
 <style>
   :root{
     --bg:#f6f5f2; --card:#fff; --ink:#1c1b19; --muted:#6b6862; --line:#e4e1da;
-    --accent:#c2410c; --accent-soft:#fdeee5; --good:#15803d; --bad:#b91c1c; --chip:#f0eee9;
+    --accent:#c2410c; --accent-soft:#fdeee5; --good:#15803d; --good-soft:#e6f4ea; --bad:#b91c1c; --bad-soft:#fbe9e9; --chip:#f0eee9;
   }
   @media (prefers-color-scheme: dark){
     :root{ --bg:#141412; --card:#1d1c1a; --ink:#ecebe7; --muted:#9c988f; --line:#2f2d29;
-      --accent:#fb923c; --accent-soft:#2c1f15; --good:#4ade80; --bad:#f87171; --chip:#26241f; }
+      --accent:#fb923c; --accent-soft:#2c1f15; --good:#4ade80; --good-soft:#15291b; --bad:#f87171; --bad-soft:#2e1717; --chip:#26241f; }
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
@@ -32,6 +32,7 @@
   input[type=search]{font-size:16px} /* stops iPhone zooming in */
   h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
   h2{font-size:17px;margin:0 0 10px}
+  h3{font-size:15px;margin:18px 0 8px}
   p{margin:0 0 10px}
   .muted{color:var(--muted)}
   .small{font-size:13px}
@@ -46,14 +47,11 @@
   button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
   button.link{border:none;background:none;color:var(--accent);padding:0;text-decoration:underline}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  @media (max-width:640px){.grid2{grid-template-columns:1fr}}
-  textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);
-    border:1px solid var(--line);border-radius:9px;padding:8px}
-  input[type=search],select{font:inherit;font-size:14px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  input[type=search],select{font:inherit;font-size:16px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
   input[type=search]{flex:1;min-width:160px}
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
-  .stat{border:1px solid var(--line);border-radius:11px;padding:10px 12px;cursor:pointer;background:var(--card)}
+  .stat{border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--card)}
+  .stat.tab{cursor:pointer}
   .stat.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
   .stat .n{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
   .stat .l{font-size:12.5px;color:var(--muted)}
@@ -61,34 +59,56 @@
   ul.list{list-style:none;margin:12px 0 0;padding:0;columns:2;column-gap:18px}
   @media (max-width:640px){ul.list{columns:1}}
   ul.list li{break-inside:avoid;padding:6px 2px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
-  ul.list a{color:var(--ink);text-decoration:none;font-weight:500}
-  ul.list a:hover{color:var(--accent)}
+  a.u{color:var(--ink);text-decoration:none;font-weight:500}
+  a.u:hover{color:var(--accent)}
   .empty{padding:20px;text-align:center;color:var(--muted)}
   details summary{cursor:pointer;font-weight:600}
   ol{padding-left:20px;margin:6px 0}
   ol li{margin:3px 0}
   .hist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
   .hist{list-style:none;padding:0;margin:8px 0 0}
-  .msg{margin-top:10px;font-size:14px}
+  .msg{margin-top:10px;font-size:14px;white-space:pre-line}
   .msg.err{color:var(--bad)} .msg.ok{color:var(--good)}
   .hidden{display:none}
   code{background:var(--chip);padding:1px 5px;border-radius:5px;font-size:13px}
+  .pill{display:inline-block;font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:99px;font-variant-numeric:tabular-nums}
+  .pill.good{background:var(--good-soft);color:var(--good)} .pill.bad{background:var(--bad-soft);color:var(--bad)}
+  .pill.plain{background:var(--chip);color:var(--muted);font-weight:600}
+  .day{border-top:1px solid var(--line);padding:10px 0}
+  .day:first-child{border-top:none}
+  .dayhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .dayhead b{margin-right:4px}
+  ul.ev{list-style:none;margin:6px 0 0;padding:0}
+  ul.ev li{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:14px}
+  ul.ev .sign{width:14px;font-weight:700;text-align:center;flex:none}
+  ul.ev li.f .sign{color:var(--good)} ul.ev li.x .sign{color:var(--bad)}
+  ul.ev .when{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .chart{width:100%;height:auto;display:block;margin-top:6px}
+  .chart text{fill:var(--muted);font-size:12px;font-family:inherit}
+  .chart .grid{stroke:var(--line);stroke-width:1}
+  .chart .lineP{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
+  .chart .dot{fill:var(--accent)}
+  .chart .up{fill:var(--good)} .chart .down{fill:var(--bad)}
+  .chart .ptlabel{fill:var(--ink);font-weight:600}
+  .legend{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-top:4px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .note{font-size:12.5px;color:var(--muted);margin-top:10px}
 </style>
 </head>
 <body>
 <main>
   <h1>Follow Check</h1>
-  <p class="muted">See who doesn't follow you back, and who unfollowed you since last time. <span class="badge">100% offline</span></p>
+  <p class="muted">See who followed you and who unfollowed you, day by day. <span class="badge">100% offline</span></p>
   <p class="muted small">No login, no password. Your files are read inside this page and never leave your device.</p>
 
   <div id="installCard" class="card install hidden">
     <h2>📲 Add this to your Home Screen</h2>
-    <p class="small">Tap the <b>Share</b> button in Safari (square with an arrow ↑), then <b>Add to Home Screen</b> → <b>Add</b>. After that, open it from the icon: it works with no internet.</p>
+    <p class="small">Tap the <b>Share</b> button in Safari (square with an arrow ↑), then <b>Add to Home Screen</b> → <b>Add</b>. Then always open it from the icon: it works with no internet, and that's where your history is kept (Safari and the icon keep separate history).</p>
     <button class="link small" id="installDismiss">Hide this</button>
   </div>
 
   <div class="card">
-    <details open>
+    <details id="howto" open>
       <summary>Step 1 · Get your followers file from Instagram (free, takes a few minutes)</summary>
       <ol class="small">
         <li>Open the <b>Instagram app</b> → your <b>Profile</b> → ☰ menu (top right) → <b>Meta Account</b> (older versions: <b>Accounts Center</b>).</li>
@@ -96,10 +116,10 @@
         <li>Pick your <b>Instagram</b> profile → <b>Export to device</b>.</li>
         <li><b>Customise information</b>: tap <b>Clear all</b> on every section, then tick only <b>Followers and following</b> (under Connections) → <b>Save</b>.</li>
         <li><b>Date range</b> → <b>All time</b> (important: the default only covers the last year or month, which misses older followers) → Save.</li>
-        <li><b>Format</b> → <b>JSON</b> (HTML also works) → Save → <b>Start export</b>. Instagram asks for your password here.</li>
-        <li>When it's ready (you get a notification, usually minutes), go back to <b>Export your information</b> → <b>Download</b>. The <code>.zip</code> lands in <b>Files → Downloads</b>. No need to unzip it. You have 4 days to download it.</li>
+        <li><b>Format</b> → <b>JSON</b> → Save → <b>Start export</b>. Instagram asks for your password here. (HTML also works, but only JSON has the date each person followed you.)</li>
+        <li>When it's ready (you get a notification, usually minutes), go back to <b>Export your information</b> → <b>Download</b> → password → <b>Download</b> in Safari. You have 4 days to download it. No need to unzip it.</li>
       </ol>
-      <p class="small muted">Do this again every week or month. Each time you load a new file, this page compares it with the last one you saved and shows who unfollowed you.</p>
+      <p class="small muted"><b>Do this as often as you want detail:</b> every day for day-by-day unfollows, or once a week. Each export you load becomes one point in your history. Who followed you and when is in every file; who unfollowed you is found by comparing one export with the one before it.</p>
     </details>
   </div>
 
@@ -107,65 +127,97 @@
     <h2>Step 2 · Load the file</h2>
     <div id="drop" class="drop" tabindex="0">
       <strong>Tap to choose the Instagram .zip</strong>
-      <span class="muted small">On a computer you can also drop it here. Also accepts the unzipped <code>followers_1.json</code> + <code>following.json</code> (or the .html versions)</span>
+      <span class="muted small">In the file picker, look under <b>Recents</b>. You can pick several old exports at once. On a computer you can also drop files here.</span>
     </div>
     <input id="file" type="file" multiple class="hidden">
     <div id="msg" class="msg"></div>
-    <details style="margin-top:12px">
-      <summary class="small">Other app (TikTok, X, etc.)? Paste usernames instead</summary>
-      <div class="grid2" style="margin-top:10px">
-        <div><div class="small muted">Your followers (one per line)</div><textarea id="pFollowers" placeholder="ali_123&#10;sara.k"></textarea></div>
-        <div><div class="small muted">Accounts you follow (one per line)</div><textarea id="pFollowing" placeholder="ali_123&#10;some.brand"></textarea></div>
-      </div>
-      <div class="row" style="margin-top:8px"><button id="pasteGo" class="primary">Compare</button></div>
-    </details>
   </div>
 
-  <div id="results" class="card hidden">
-    <div class="row" style="justify-content:space-between">
-      <h2 style="margin:0">Results</h2>
-      <span id="baselineInfo" class="small muted"></span>
+  <div id="results" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0" id="acctTitle"></h2>
+        <select id="acctSel" class="hidden"></select>
+      </div>
+      <p class="small muted" id="latestInfo" style="margin-top:4px"></p>
+      <div class="stats" id="summary" style="margin-top:10px"></div>
+
+      <h3>Followers over time</h3>
+      <div id="lineChart"></div>
+
+      <h3>New followers and unfollows, last 30 days</h3>
+      <div id="barChart"></div>
+      <div class="legend"><span><i style="background:var(--good)"></i>followed</span><span><i style="background:var(--bad)"></i>unfollowed</span></div>
     </div>
-    <div class="stats" id="stats" style="margin-top:12px"></div>
-    <div class="row" style="margin-top:14px">
-      <input id="q" type="search" placeholder="Search username…">
-      <button id="copyBtn">Copy list</button>
-      <button id="csvBtn">Save CSV</button>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Day by day</h2>
+        <button id="histCsv">Save as CSV</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="fq" type="search" placeholder="Find a username: when did they follow / unfollow?">
+      </div>
+      <div id="feed" style="margin-top:6px"></div>
+      <div class="row"><button id="more" class="hidden">Show earlier days</button></div>
+      <p class="note">Follow dates come from Instagram's file. Unfollows can only be seen by comparing two exports, so an unfollow is shown on the day of the export where that person was gone, with the earlier export's date (“since …”). Load an export every day to see the exact day. Deleted, deactivated or renamed accounts also look like unfollows.</p>
     </div>
-    <p id="listHint" class="small muted" style="margin-top:10px"></p>
-    <ul id="list" class="list"></ul>
-    <div class="row" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
-      <button id="saveSnap" class="primary">Save as today's snapshot</button>
-      <span class="small muted">Save it so next time you can see who unfollowed you.</span>
+
+    <div class="card">
+      <h2>Right now</h2>
+      <p class="small muted" id="nowInfo"></p>
+      <div class="stats" id="tabs"></div>
+      <div class="row" style="margin-top:14px">
+        <input id="q" type="search" placeholder="Search username…">
+        <button id="copyBtn">Copy list</button>
+        <button id="csvBtn">Save CSV</button>
+      </div>
+      <p id="listHint" class="small muted" style="margin-top:10px"></p>
+      <ul id="list" class="list"></ul>
     </div>
   </div>
 
   <div class="card">
-    <h2>Saved snapshots</h2>
-    <p class="small muted">Stored only in this browser. "Unfollowed you" is worked out by comparing with the snapshot chosen here.</p>
-    <div class="row">
-      <label class="small">Compare against</label>
-      <select id="baseSel"></select>
-    </div>
+    <h2>Saved exports</h2>
+    <p class="small muted">Every file you load is saved here automatically (one per day; loading another file from the same day replaces it). Stored only on this device.</p>
     <ul id="hist" class="hist"></ul>
     <div class="row" style="margin-top:10px">
-      <button id="expSnaps">Back up snapshots (file)</button>
+      <button id="expSnaps">Back up history (file)</button>
       <button id="impSnapsBtn">Restore backup</button>
       <input id="impSnaps" type="file" class="hidden">
     </div>
   </div>
 
-  <p class="small muted" style="margin-top:18px">Everything stays on this phone. Profile links only open when you're online. If you delete the Home Screen icon, your saved snapshots go with it, so use “Back up snapshots” now and then.</p>
+  <p class="small muted" style="margin-top:18px">Everything stays on this phone. Profile links only open when you're online. If you delete the Home Screen icon, your history goes with it, so use “Back up history” now and then.</p>
 </main>
 
 <script>
 (() => {
 "use strict";
 const $ = s => document.querySelector(s);
-const STORE = "followcheck.snapshots.v1";
-let current = null;          // {followers:Set, following:Set, source:string}
+const STORE = "followcheck.v2";
+const STORE_V1 = "followcheck.snapshots.v1";
+const DAY = 86400000;
+let curAcct = null;
 let activeTab = "notBack";
 let lastLists = {};
+let feedDays = 20;
+let cache = null; // computed view for curAcct
+
+/* ---------- small helpers ---------- */
+function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+function pad(n){ return String(n).padStart(2, "0"); }
+function dayKey(ts){ const d = new Date(ts); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function fmtDay(ts, withYear){ return new Date(ts).toLocaleDateString(undefined, withYear === false ? { day:"numeric", month:"short" } : { weekday:"short", day:"numeric", month:"short", year:"numeric" }); }
+function fmtShort(ts){ return new Date(ts).toLocaleDateString(undefined, { day:"numeric", month:"short" }); }
+function fmtTime(ts){ return new Date(ts).toLocaleTimeString(undefined, { hour:"numeric", minute:"2-digit" }); }
+function userLink(n){
+  const a = el("a", "u", "@" + n);
+  a.href = "https://www.instagram.com/" + encodeURIComponent(n) + "/";
+  a.target = "_blank"; a.rel = "noopener noreferrer";
+  return a;
+}
+function setMsg(t, cls){ const m = $("#msg"); m.textContent = t; m.className = "msg " + (cls || ""); }
 
 /* ---------- username helpers ---------- */
 function cleanName(s){
@@ -176,38 +228,34 @@ function cleanName(s){
   s = s.replace(/^@/,"").replace(/[\/?#].*$/,"").trim().toLowerCase();
   return /^[a-z0-9._]{1,40}$/.test(s) ? s : "";
 }
-function namesFromText(t){
-  const out = new Set();
-  for(const line of t.split(/[\n,;\s]+/)){ const n = cleanName(line); if(n) out.add(n); }
-  return out;
-}
 
-/* ---------- Instagram JSON / HTML parsing ---------- */
-function namesFromJSON(data){
-  const out = new Set();
-  const walk = (node, parentTitle) => {
-    if(Array.isArray(node)){ node.forEach(x => walk(x, parentTitle)); return; }
+/* ---------- Instagram JSON / HTML parsing: Map(username -> follow time in seconds, 0 if unknown) ---------- */
+function entriesFromJSON(data){
+  const out = new Map();
+  const add = (n, ts) => { if(!n) return; ts = Number(ts) || 0; const p = out.get(n); if(p === undefined || ts > p) out.set(n, ts); };
+  const walk = node => {
+    if(Array.isArray(node)){ node.forEach(walk); return; }
     if(!node || typeof node !== "object") return;
     if(Array.isArray(node.string_list_data)){
       let got = false;
       for(const it of node.string_list_data){
         const n = cleanName(it && it.value) || cleanName(node.title) || cleanName(it && it.href);
-        if(n){ out.add(n); got = true; }
+        if(n){ add(n, it && it.timestamp); got = true; }
       }
-      if(!got){ const n = cleanName(node.title); if(n) out.add(n); }
+      if(!got) add(cleanName(node.title), 0);
       return;
     }
-    for(const k in node) walk(node[k], node.title);
+    for(const k in node) walk(node[k]);
   };
   walk(data);
   return out;
 }
-function namesFromHTML(html){
-  const out = new Set();
+function entriesFromHTML(html){
+  const out = new Map();
   const doc = new DOMParser().parseFromString(html, "text/html");
   doc.querySelectorAll('a[href*="instagram.com/"]').forEach(a => {
     const n = cleanName(a.getAttribute("href")) || cleanName(a.textContent);
-    if(n) out.add(n);
+    if(n && !out.has(n)) out.set(n, 0);
   });
   return out;
 }
@@ -219,9 +267,16 @@ function kindOf(path){
 }
 function parseByName(path, text){
   if(/\.json$/i.test(path)){
-    try { return namesFromJSON(JSON.parse(text)); } catch(e){ throw new Error("Could not read " + path); }
+    try { return entriesFromJSON(JSON.parse(text)); } catch(e){ throw new Error("Could not read " + path); }
   }
-  return namesFromHTML(text);
+  return entriesFromHTML(text);
+}
+// Instagram names the download like instagram-<username>-2026-12-20-AbCd.zip
+function fileInfo(file){
+  const m = file.name.match(/instagram-([a-z0-9._]+?)-(\d{4})-(\d{2})-(\d{2})/i);
+  if(m) return { account: m[1].toLowerCase(), date: new Date(+m[2], +m[3] - 1, +m[4], 12).getTime() };
+  const d = new Date(file.lastModified || Date.now());
+  return { account: "", date: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime() };
 }
 
 /* ---------- minimal ZIP reader (no libraries, works offline) ---------- */
@@ -238,7 +293,6 @@ async function unzipWanted(file, wantFn){
   let cdSize = dv.getUint32(eocd + 12, true);
   let cdOff = dv.getUint32(eocd + 16, true);
   if(cdOff === 0xFFFFFFFF || count === 0xFFFF){
-    // ZIP64: read the zip64 end record via its locator
     const loc = eocd - 20;
     if(loc < 0 || dv.getUint32(loc, true) !== 0x07064b50) throw new Error("Zip too large. Re-download with only “Followers and following” ticked.");
     const z64off = Number(dv.getBigUint64(loc + 8, true));
@@ -291,129 +345,353 @@ async function unzipWanted(file, wantFn){
   return results;
 }
 
-/* ---------- loading ---------- */
-function setMsg(t, cls){ const m = $("#msg"); m.textContent = t; m.className = "msg " + (cls || ""); }
+/* ---------- storage ----------
+   db = { v:2, accounts: { name: { snaps:[{date, n, g, add:[], del:[]}], followedAt:{user: seconds}, following:[...], followingDate } } }
+   Each export only stores who was added / removed since the export before it, so daily use stays small. */
+function emptyAcct(){ return { snaps:[], followedAt:{}, following:[], followingDate:0 }; }
+function loadDB(){
+  let db = null;
+  try { db = JSON.parse(localStorage.getItem(STORE)); } catch(e){}
+  if(!db || !db.accounts) db = { v:2, accounts:{} };
+  // bring over snapshots saved by the first version of this page
+  try {
+    const old = JSON.parse(localStorage.getItem(STORE_V1));
+    if(Array.isArray(old) && old.length){
+      mergeV1(db, old);
+      localStorage.setItem(STORE, JSON.stringify(db));
+      localStorage.removeItem(STORE_V1);
+    }
+  } catch(e){}
+  return db;
+}
+function saveDB(db){
+  try { localStorage.setItem(STORE, JSON.stringify(db)); return true; }
+  catch(e){ setMsg("Couldn't save on this device (storage full or blocked). Use “Back up history” to keep a copy.", "err"); return false; }
+}
+function expand(a){
+  let cur = new Set();
+  return a.snaps.map(s => {
+    s.del.forEach(n => cur.delete(n)); s.add.forEach(n => cur.add(n));
+    return { date:s.date, set:new Set(cur), g:s.g };
+  });
+}
+function pack(list){
+  let prev = new Set();
+  return list.map(s => {
+    const out = { date:s.date, n:s.set.size, g:s.g || 0, add:[...s.set].filter(n => !prev.has(n)).sort(), del:[...prev].filter(n => !s.set.has(n)).sort() };
+    prev = s.set; return out;
+  });
+}
+function putSnapshot(a, date, followersSet, g){
+  const list = expand(a).filter(s => dayKey(s.date) !== dayKey(date));
+  const replaced = list.length !== a.snaps.length;
+  list.push({ date, set:followersSet, g });
+  list.sort((x, y) => x.date - y.date);
+  a.snaps = pack(list);
+  return replaced;
+}
+function pickAccount(db, account){
+  if(account) return account;
+  const names = Object.keys(db.accounts);
+  return names.length === 1 ? names[0] : (curAcct || "my account");
+}
+function mergeV1(db, old){
+  const key = pickAccount(db, "");
+  const a = db.accounts[key] || (db.accounts[key] = emptyAcct());
+  old.filter(s => s && Array.isArray(s.followers)).forEach(s => {
+    putSnapshot(a, s.date, new Set(s.followers), (s.following || []).length);
+    if(Array.isArray(s.following) && s.date >= a.followingDate){ a.following = s.following.slice().sort(); a.followingDate = s.date; }
+  });
+}
+function mergeDB(db, other){
+  for(const [key, b] of Object.entries(other.accounts || {})){
+    const a = db.accounts[key] || (db.accounts[key] = emptyAcct());
+    const have = new Set(a.snaps.map(s => dayKey(s.date)));
+    expand(b).forEach(s => { if(!have.has(dayKey(s.date))) putSnapshot(a, s.date, s.set, s.g); });
+    for(const [n, ts] of Object.entries(b.followedAt || {})) if(!a.followedAt[n] || ts > a.followedAt[n]) a.followedAt[n] = ts;
+    if((b.followingDate || 0) > a.followingDate){ a.following = b.following || []; a.followingDate = b.followingDate; }
+  }
+}
 
+/* ---------- loading files ---------- */
+const isZip = f => /\.zip$/i.test(f.name) || (f.type || "").includes("zip");
+async function readGroup(files){
+  const followers = new Map(), following = new Map();
+  let foundF = false, foundG = false;
+  for(const f of files){
+    const entries = isZip(f) ? await unzipWanted(f, n => !!kindOf(n)) : [{ name:f.name, text: await f.text() }];
+    for(const e of entries){
+      const k = kindOf(e.name);
+      if(!k) continue;
+      const m = parseByName(e.name, e.text);
+      const target = k === "followers" ? followers : following;
+      if(k === "followers") foundF = true; else foundG = true;
+      m.forEach((ts, n) => { const p = target.get(n); if(p === undefined || ts > p) target.set(n, ts); });
+    }
+  }
+  if(!foundF || !foundG){
+    const missing = [!foundF && "followers", !foundG && "following"].filter(Boolean).join(" and ");
+    throw new Error("Couldn't find your " + missing + " list. Make sure “Followers and following” was ticked in the Instagram export.");
+  }
+  return { ...fileInfo(files[0]), followers, following };
+}
 async function handleFiles(fileList){
   const files = [...fileList];
   if(!files.length) return;
   setMsg("Reading…");
-  const followers = new Set(), following = new Set();
-  let foundF = false, foundG = false;
-  try{
-    for(const f of files){
-      let entries = [];
-      if(/\.zip$/i.test(f.name) || f.type.includes("zip")){
-        entries = await unzipWanted(f, n => !!kindOf(n));
-      } else {
-        entries = [{ name: f.name, text: await f.text() }];
-      }
-      for(const e of entries){
-        const k = kindOf(e.name);
-        if(!k) continue;
-        const set = parseByName(e.name, e.text);
-        if(k === "followers"){ foundF = true; set.forEach(n => followers.add(n)); }
-        else { foundG = true; set.forEach(n => following.add(n)); }
-      }
-    }
-    if(!foundF || !foundG){
-      const missing = [!foundF && "followers", !foundG && "following"].filter(Boolean).join(" and ");
-      throw new Error("Couldn't find your " + missing + " list. Make sure “Followers and following” was ticked in the Instagram download (or load both files).");
-    }
-    current = { followers, following, source: files.map(f => f.name).join(", ") };
-    setMsg(`Loaded ${followers.size} followers and ${following.size} following.`, "ok");
-    render();
-  } catch(err){ setMsg(err.message || String(err), "err"); }
+  const groups = files.filter(isZip).map(f => [f]);
+  const loose = files.filter(f => !isZip(f));
+  if(loose.length) groups.push(loose);
+  const results = [], errors = [];
+  for(const g of groups){
+    try { results.push(await readGroup(g)); }
+    catch(e){ errors.push((groups.length > 1 ? g.map(f => f.name).join(", ") + ": " : "") + (e.message || e)); }
+  }
+  if(!results.length){ setMsg(errors.join("\n"), "err"); return; }
+  results.sort((x, y) => x.date - y.date);
+  const db = loadDB();
+  const lines = [];
+  for(const r of results){
+    const key = pickAccount(db, r.account);
+    const a = db.accounts[key] || (db.accounts[key] = emptyAcct());
+    const replaced = putSnapshot(a, r.date, new Set(r.followers.keys()), r.following.size);
+    r.followers.forEach((ts, n) => { if(ts && (!a.followedAt[n] || ts > a.followedAt[n])) a.followedAt[n] = ts; });
+    if(r.date >= a.followingDate){ a.following = [...r.following.keys()].sort(); a.followingDate = r.date; }
+    curAcct = key;
+    lines.push(`${replaced ? "Replaced" : "Added"} the export from ${fmtDay(r.date)}: ${r.followers.size} followers, ${r.following.size} following.`);
+  }
+  if(!saveDB(db)) return;
+  // say what changed since the export before the newest one loaded
+  const last = results[results.length - 1];
+  const a = db.accounts[curAcct];
+  const list = expand(a);
+  const i = list.findIndex(s => dayKey(s.date) === dayKey(last.date));
+  if(i > 0){
+    const A = list[i - 1], B = list[i];
+    const gained = [...B.set].filter(n => !A.set.has(n)).length, lost = [...A.set].filter(n => !B.set.has(n)).length;
+    lines.push(`Since ${fmtDay(A.date)}: ${gained} followed, ${lost} unfollowed.`);
+  } else if(list.length === 1){
+    lines.push("This is your first export. Load another one on a later day to start seeing who unfollowed.");
+  }
+  if(errors.length) lines.push("Skipped: " + errors.join("; "));
+  setMsg(lines.join("\n"), errors.length ? "" : "ok");
+  feedDays = 20; $("#fq").value = "";
+  if(list.length) $("#howto").open = false;
+  renderAll();
+  $("#results").scrollIntoView({ behavior:"smooth", block:"start" });
 }
 
-/* ---------- snapshots ---------- */
-function loadSnaps(){ try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch(e){ return []; } }
-function saveSnaps(s){
-  try { localStorage.setItem(STORE, JSON.stringify(s)); return true; }
-  catch(e){ setMsg("This browser won't keep data for local files. Use “Back up snapshots” to save to a file instead.", "err"); return false; }
+/* ---------- compute ---------- */
+function compute(a){
+  const list = expand(a);
+  const events = []; // {ts, type:"f"|"x", name, since}
+  for(const [n, ts] of Object.entries(a.followedAt)) events.push({ ts: ts * 1000, type:"f", name:n });
+  for(let i = 1; i < list.length; i++){
+    const A = list[i - 1], B = list[i];
+    for(const n of A.set) if(!B.set.has(n)) events.push({ ts:B.date, type:"x", name:n, since:A.date });
+    for(const n of B.set) if(!A.set.has(n) && !(a.followedAt[n] * 1000 > A.date)) events.push({ ts:B.date, type:"f", name:n, since:A.date });
+  }
+  const byDay = new Map();
+  for(const e of events){
+    const k = dayKey(e.ts);
+    if(!byDay.has(k)) byDay.set(k, { key:k, ts:e.ts, f:[], x:[], snap:null });
+    byDay.get(k)[e.type].push(e);
+  }
+  for(const s of list){
+    const k = dayKey(s.date);
+    if(!byDay.has(k)) byDay.set(k, { key:k, ts:s.date, f:[], x:[], snap:null });
+    byDay.get(k).snap = s;
+  }
+  const days = [...byDay.values()].sort((x, y) => y.key.localeCompare(x.key));
+  days.forEach(d => { d.f.sort((p, q) => q.ts - p.ts); d.x.sort((p, q) => p.name.localeCompare(q.name)); });
+  return { list, events, days, latest: list[list.length - 1] || null };
 }
-function fmtDate(ts){ return new Date(ts).toLocaleString(undefined, { dateStyle:"medium", timeStyle:"short" }); }
-let baseId = null;
-function renderSnaps(){
-  const snaps = loadSnaps().sort((a,b) => b.date - a.date);
-  const sel = $("#baseSel");
-  if(baseId && !snaps.some(s => s.id === baseId)) baseId = null;
-  if(!baseId && snaps.length) baseId = snaps[0].id;
-  sel.innerHTML = snaps.length ? "" : '<option value="">No snapshots yet</option>';
-  snaps.forEach(s => {
-    const o = document.createElement("option");
-    o.value = s.id; o.textContent = `${fmtDate(s.date)} — ${s.followers.length} followers`;
-    if(s.id === baseId) o.selected = true;
-    sel.appendChild(o);
-  });
-  const ul = $("#hist"); ul.innerHTML = "";
-  if(!snaps.length){ ul.innerHTML = '<li class="small muted">Nothing saved yet. Load your file, then press “Save as today&rsquo;s snapshot”.</li>'; }
-  snaps.forEach(s => {
-    const li = document.createElement("li");
-    li.innerHTML = `<span class="small"><b></b> · <span class="muted"></span></span>`;
-    li.querySelector("b").textContent = fmtDate(s.date);
-    li.querySelector(".muted").textContent = `${s.followers.length} followers · ${s.following.length} following`;
-    const del = document.createElement("button"); del.className = "link small"; del.textContent = "Delete";
-    del.onclick = () => { if(confirm("Delete this snapshot?")){ saveSnaps(loadSnaps().filter(x => x.id !== s.id)); renderSnaps(); render(); } };
-    li.appendChild(del); ul.appendChild(li);
-  });
-}
-function baseline(){ return loadSnaps().find(s => s.id === baseId) || null; }
 
-/* ---------- compute + render ---------- */
-const TABS = [
-  { key:"notBack",   label:"Don't follow you back", cls:"bad",  hint:"You follow them, they don't follow you." },
-  { key:"unfollowed",label:"Unfollowed you",        cls:"bad",  hint:"Followed you in the saved snapshot, not anymore (or the account was deleted / renamed)." },
-  { key:"newF",      label:"New followers",         cls:"good", hint:"Follow you now, didn't in the saved snapshot." },
-  { key:"fans",      label:"You don't follow back", cls:"",     hint:"They follow you, you don't follow them." },
-  { key:"mutual",    label:"Mutual",                cls:"",     hint:"You follow each other." },
-];
-function sorted(it){ return [...it].sort(); }
-function render(){
-  if(!current){ $("#results").classList.add("hidden"); return; }
+/* ---------- render ---------- */
+function renderAll(){
+  const db = loadDB();
+  const names = Object.keys(db.accounts).filter(k => db.accounts[k].snaps.length);
+  if(!names.length){ $("#results").classList.add("hidden"); renderSaved(db); return; }
+  if(!curAcct || !names.includes(curAcct)){
+    curAcct = names.sort((p, q) => (db.accounts[q].snaps.at(-1).date) - (db.accounts[p].snaps.at(-1).date))[0];
+  }
+  const sel = $("#acctSel");
+  sel.classList.toggle("hidden", names.length < 2);
+  sel.innerHTML = "";
+  names.forEach(n => { const o = el("option", null, "@" + n); o.value = n; o.selected = n === curAcct; sel.appendChild(o); });
+  const a = db.accounts[curAcct];
+  cache = { a, ...compute(a) };
   $("#results").classList.remove("hidden");
-  const { followers:F, following:G } = current;
-  const base = baseline();
-  const BF = base ? new Set(base.followers) : null;
+  $("#acctTitle").textContent = "@" + curAcct;
+  renderSummary(); renderLine(); renderBars(); renderFeed(); renderNow(); renderSaved(db);
+}
+function renderSummary(){
+  const { list, latest } = cache;
+  const prev = list.length > 1 ? list[list.length - 2] : null;
+  $("#latestInfo").textContent = `Latest export: ${fmtDay(latest.date)} · ${list.length} export${list.length === 1 ? "" : "s"} saved` + (list.length > 1 ? ` since ${fmtDay(list[0].date)}` : "");
+  const box = $("#summary"); box.innerHTML = "";
+  const stat = (n, l, cls) => { const d = el("div", "stat " + (cls || "")); d.append(el("div", "n", n), el("div", "l", l)); box.appendChild(d); };
+  stat(String(latest.set.size), "Followers");
+  if(prev){
+    const gained = [...latest.set].filter(n => !prev.set.has(n)).length, lost = [...prev.set].filter(n => !latest.set.has(n)).length;
+    stat("+" + gained, `Followed since ${fmtShort(prev.date)}`, "good");
+    stat("−" + lost, `Unfollowed since ${fmtShort(prev.date)}`, "bad");
+  } else {
+    const since = latest.date - 30 * DAY;
+    stat("+" + cache.events.filter(e => e.type === "f" && e.ts > since && e.ts <= latest.date + DAY).length, "Followed in last 30 days", "good");
+    stat("—", "Unfollowed (needs a 2nd export)", "bad");
+  }
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs, text){ const e = document.createElementNS(SVGNS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(text != null) e.textContent = text; return e; }
+function renderLine(){
+  const box = $("#lineChart"); box.innerHTML = "";
+  const pts = cache.list.map(s => ({ t:s.date, v:s.set.size }));
+  if(pts.length < 2){ box.appendChild(el("p", "small muted", "The line appears once you've loaded exports from two different days.")); return; }
+  const W = 380, H = 170, L = 34, R = 14, T = 18, B = 26;
+  let t0 = pts[0].t, t1 = pts.at(-1).t; if(t1 === t0) t1 = t0 + DAY;
+  let v0 = Math.min(...pts.map(p => p.v)), v1 = Math.max(...pts.map(p => p.v));
+  const padV = Math.max(2, Math.ceil((v1 - v0) * 0.15)); v0 = Math.max(0, v0 - padV); v1 = v1 + padV;
+  const X = t => L + (t - t0) / (t1 - t0) * (W - L - R), Y = v => T + (1 - (v - v0) / (v1 - v0)) * (H - T - B);
+  const s = svg("svg", { viewBox:`0 0 ${W} ${H}`, class:"chart", role:"img", "aria-label":"Followers over time" });
+  [v0, Math.round((v0 + v1) / 2), v1].forEach(v => { s.appendChild(svg("line", { x1:L, x2:W - R, y1:Y(v), y2:Y(v), class:"grid" })); s.appendChild(svg("text", { x:L - 6, y:Y(v) + 4, "text-anchor":"end" }, String(v))); });
+  s.appendChild(svg("text", { x:L, y:H - 6, "text-anchor":"start" }, fmtShort(t0)));
+  s.appendChild(svg("text", { x:W - R, y:H - 6, "text-anchor":"end" }, fmtShort(t1)));
+  s.appendChild(svg("polyline", { points: pts.map(p => X(p.t) + "," + Y(p.v)).join(" "), class:"lineP" }));
+  const showLabels = pts.length <= 14;
+  pts.forEach(p => {
+    const c = svg("circle", { cx:X(p.t), cy:Y(p.v), r:4, class:"dot" });
+    c.appendChild(svg("title", {}, `${fmtDay(p.t)}: ${p.v} followers`));
+    s.appendChild(c);
+    if(showLabels) s.appendChild(svg("text", { x:X(p.t), y:Y(p.v) - 8, "text-anchor":"middle", class:"ptlabel" }, String(p.v)));
+  });
+  box.appendChild(s);
+}
+function renderBars(){
+  const box = $("#barChart"); box.innerHTML = "";
+  const end = new Date(cache.latest.date); end.setHours(12, 0, 0, 0);
+  const days = [];
+  for(let i = 29; i >= 0; i--){ const t = end.getTime() - i * DAY; days.push({ t, k:dayKey(t), f:0, x:0 }); }
+  const idx = new Map(days.map(d => [d.k, d]));
+  cache.events.forEach(e => { const d = idx.get(dayKey(e.ts)); if(d) d[e.type]++; });
+  const maxF = Math.max(1, ...days.map(d => d.f)), maxX = Math.max(0, ...days.map(d => d.x));
+  const W = 380, L = 26, R = 6, T = 14, B = 22;
+  const upH = 70, downH = maxX ? Math.max(24, Math.round(70 * maxX / Math.max(maxF, maxX))) : 0;
+  const H = T + upH + downH + B;
+  const unit = Math.max(maxF, maxX);
+  const bw = (W - L - R) / days.length;
+  const zero = T + upH;
+  const s = svg("svg", { viewBox:`0 0 ${W} ${H}`, class:"chart", role:"img", "aria-label":"New followers and unfollows per day" });
+  s.appendChild(svg("line", { x1:L, x2:W - R, y1:zero, y2:zero, class:"grid" }));
+  s.appendChild(svg("text", { x:L - 6, y:T + 4, "text-anchor":"end" }, "+" + maxF));
+  if(maxX) s.appendChild(svg("text", { x:L - 6, y:zero + downH, "text-anchor":"end" }, "−" + maxX));
+  days.forEach((d, i) => {
+    const x = L + i * bw + bw * 0.15, w = bw * 0.7;
+    if(d.f){ const h = d.f / unit * upH; const r = svg("rect", { x, y:zero - h, width:w, height:h, rx:2, class:"up" }); r.appendChild(svg("title", {}, `${fmtDay(d.t)}: ${d.f} followed`)); s.appendChild(r); }
+    if(d.x){ const h = d.x / unit * upH; const r = svg("rect", { x, y:zero, width:w, height:h, rx:2, class:"down" }); r.appendChild(svg("title", {}, `${fmtDay(d.t)}: ${d.x} unfollowed`)); s.appendChild(r); }
+  });
+  s.appendChild(svg("text", { x:L, y:H - 6, "text-anchor":"start" }, fmtShort(days[0].t)));
+  s.appendChild(svg("text", { x:W - R, y:H - 6, "text-anchor":"end" }, fmtShort(days.at(-1).t)));
+  box.appendChild(s);
+}
+function renderFeed(){
+  const box = $("#feed"); box.innerHTML = "";
+  const q = $("#fq").value.trim().toLowerCase().replace(/^@/, "");
+  let days = cache.days;
+  if(q){
+    days = days.map(d => ({ ...d, f:d.f.filter(e => e.name.includes(q)), x:d.x.filter(e => e.name.includes(q)), snap:null })).filter(d => d.f.length || d.x.length);
+  }
+  const shown = q ? days : days.slice(0, feedDays);
+  $("#more").classList.toggle("hidden", q || days.length <= feedDays);
+  if(!shown.length){ box.appendChild(el("p", "empty", q ? "No follow or unfollow found for that name." : "Nothing yet.")); return; }
+  const frag = document.createDocumentFragment();
+  shown.forEach(d => {
+    const div = el("div", "day");
+    const head = el("div", "dayhead");
+    head.appendChild(el("b", null, fmtDay(d.ts)));
+    if(d.f.length) head.appendChild(el("span", "pill good", "+" + d.f.length + " followed"));
+    if(d.x.length) head.appendChild(el("span", "pill bad", "−" + d.x.length + " unfollowed"));
+    if(d.snap) head.appendChild(el("span", "pill plain", d.snap.set.size + " followers · export"));
+    div.appendChild(head);
+    if(d.f.length || d.x.length){
+      const ul = el("ul", "ev");
+      d.x.forEach(e => {
+        const li = el("li", "x"); li.append(el("span", "sign", "−"), userLink(e.name));
+        li.appendChild(el("span", "when", e.since && dayKey(e.since + DAY) !== d.key ? `unfollowed since ${fmtShort(e.since)}` : "unfollowed"));
+        ul.appendChild(li);
+      });
+      d.f.forEach(e => {
+        const li = el("li", "f"); li.append(el("span", "sign", "+"), userLink(e.name));
+        li.appendChild(el("span", "when", e.since ? `followed since ${fmtShort(e.since)}` : `followed ${fmtTime(e.ts)}`));
+        ul.appendChild(li);
+      });
+      div.appendChild(ul);
+    }
+    frag.appendChild(div);
+  });
+  box.appendChild(frag);
+}
+const TABS = [
+  { key:"notBack", label:"Don't follow you back", cls:"bad", hint:"You follow them, they don't follow you." },
+  { key:"fans",    label:"You don't follow back", cls:"",    hint:"They follow you, you don't follow them." },
+  { key:"mutual",  label:"Mutual",                cls:"",    hint:"You follow each other." },
+];
+function renderNow(){
+  const F = cache.latest.set, G = new Set(cache.a.following);
   lastLists = {
-    notBack:   sorted([...G].filter(n => !F.has(n))),
-    fans:      sorted([...F].filter(n => !G.has(n))),
-    mutual:    sorted([...F].filter(n => G.has(n))),
-    unfollowed: BF ? sorted([...BF].filter(n => !F.has(n))) : null,
-    newF:      BF ? sorted([...F].filter(n => !BF.has(n))) : null,
+    notBack: [...G].filter(n => !F.has(n)).sort(),
+    fans:    [...F].filter(n => !G.has(n)).sort(),
+    mutual:  [...F].filter(n => G.has(n)).sort(),
   };
-  $("#baselineInfo").textContent = base ? `Compared with snapshot from ${fmtDate(base.date)}` : "No saved snapshot yet — save one to track unfollowers";
-  const st = $("#stats"); st.innerHTML = "";
+  $("#nowInfo").textContent = `From your latest export (${fmtDay(cache.latest.date)}): ${F.size} followers, ${G.size} following.`;
+  const st = $("#tabs"); st.innerHTML = "";
   TABS.forEach(t => {
-    const d = document.createElement("div");
-    d.className = `stat ${t.cls} ${t.key === activeTab ? "active" : ""}`;
-    const list = lastLists[t.key];
-    d.innerHTML = `<div class="n"></div><div class="l"></div>`;
-    d.querySelector(".n").textContent = list ? list.length : "—";
-    d.querySelector(".l").textContent = t.label;
-    d.onclick = () => { activeTab = t.key; render(); };
+    const d = el("div", `stat tab ${t.cls} ${t.key === activeTab ? "active" : ""}`);
+    d.append(el("div", "n", String(lastLists[t.key].length)), el("div", "l", t.label));
+    d.onclick = () => { activeTab = t.key; renderNow(); };
     st.appendChild(d);
   });
   renderList();
 }
 function renderList(){
   const t = TABS.find(x => x.key === activeTab);
-  const list = lastLists[activeTab];
-  const q = $("#q").value.trim().toLowerCase();
+  const list = lastLists[activeTab] || [];
+  const q = $("#q").value.trim().toLowerCase().replace(/^@/, "");
   const ul = $("#list"); ul.innerHTML = "";
   $("#listHint").textContent = t.hint;
-  if(!list){ ul.innerHTML = '<li class="empty" style="display:block">Save a snapshot today, then load a new download later to see this.</li>'; return; }
   const shown = q ? list.filter(n => n.includes(q)) : list;
-  if(!shown.length){ ul.innerHTML = '<li class="empty" style="display:block">Nobody here 🎉</li>'; return; }
+  if(!shown.length){ const li = el("li", "empty", "Nobody here"); li.style.display = "block"; ul.appendChild(li); return; }
   const frag = document.createDocumentFragment();
-  shown.forEach(n => {
-    const li = document.createElement("li");
-    const a = document.createElement("a");
-    a.href = "https://www.instagram.com/" + encodeURIComponent(n) + "/";
-    a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "@" + n;
-    li.appendChild(a); frag.appendChild(li);
-  });
+  shown.forEach(n => { const li = el("li"); li.appendChild(userLink(n)); frag.appendChild(li); });
   ul.appendChild(frag);
+}
+function renderSaved(db){
+  const ul = $("#hist"); ul.innerHTML = "";
+  const rows = [];
+  for(const [key, a] of Object.entries(db.accounts)){
+    const list = expand(a);
+    list.forEach((s, i) => rows.push({ key, s, prev: list[i - 1] || null }));
+  }
+  if(!rows.length){ ul.appendChild(el("li", "small muted", "Nothing saved yet. Load your first Instagram export above.")); return; }
+  const multi = Object.keys(db.accounts).length > 1;
+  rows.sort((p, q) => q.s.date - p.s.date).forEach(({ key, s, prev }) => {
+    const li = el("li");
+    const span = el("span", "small");
+    span.appendChild(el("b", null, fmtDay(s.date)));
+    let txt = ` · ${s.set.size} followers`;
+    if(prev){ const g = [...s.set].filter(n => !prev.set.has(n)).length, l = [...prev.set].filter(n => !s.set.has(n)).length; txt += ` (+${g} / −${l})`; }
+    if(multi) txt += ` · @${key}`;
+    span.appendChild(el("span", "muted", txt));
+    const del = el("button", "link small", "Delete");
+    del.onclick = () => {
+      if(!confirm(`Delete the export from ${fmtDay(s.date)}?`)) return;
+      const d = loadDB(); const a = d.accounts[key];
+      a.snaps = pack(expand(a).filter(x => dayKey(x.date) !== dayKey(s.date)));
+      if(!a.snaps.length) delete d.accounts[key];
+      saveDB(d); renderAll();
+    };
+    li.append(span, del); ul.appendChild(li);
+  });
 }
 
 /* ---------- actions ---------- */
@@ -429,6 +707,7 @@ async function download(name, text, type){
   a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
+const today = () => new Date().toISOString().slice(0, 10);
 const drop = $("#drop"), fileIn = $("#file");
 drop.onclick = () => fileIn.click();
 drop.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); fileIn.click(); } };
@@ -439,12 +718,16 @@ drop.addEventListener("drop", e => handleFiles(e.dataTransfer.files));
 window.addEventListener("dragover", e => e.preventDefault());
 window.addEventListener("drop", e => e.preventDefault());
 
-$("#pasteGo").onclick = () => {
-  const F = namesFromText($("#pFollowers").value), G = namesFromText($("#pFollowing").value);
-  if(!F.size && !G.size){ setMsg("Paste at least one list first.", "err"); return; }
-  current = { followers:F, following:G, source:"pasted" };
-  setMsg(`Loaded ${F.size} followers and ${G.size} following.`, "ok");
-  render();
+$("#acctSel").onchange = e => { curAcct = e.target.value; feedDays = 20; renderAll(); };
+$("#fq").oninput = renderFeed;
+$("#more").onclick = () => { feedDays += 30; renderFeed(); };
+$("#histCsv").onclick = () => {
+  const rows = ["date,event,username,detected_between"];
+  cache.days.forEach(d => {
+    d.x.forEach(e => rows.push(`${d.key},unfollowed,${e.name},${e.since ? dayKey(e.since) + " to " + d.key : ""}`));
+    d.f.forEach(e => rows.push(`${d.key},followed,${e.name},${e.since ? dayKey(e.since) + " to " + d.key : ""}`));
+  });
+  download(`follow-history-${curAcct}-${today()}.csv`, rows.join("\n"), "text/csv");
 };
 $("#q").oninput = renderList;
 $("#copyBtn").onclick = async () => {
@@ -454,33 +737,25 @@ $("#copyBtn").onclick = async () => {
   catch(e){ download("list.txt", text, "text/plain"); }
 };
 $("#csvBtn").onclick = () => {
-  const t = TABS.find(x => x.key === activeTab);
   const list = lastLists[activeTab] || [];
-  download(`${t.key}-${new Date().toISOString().slice(0,10)}.csv`, "username,profile\n" + list.map(n => `${n},https://www.instagram.com/${n}/`).join("\n"), "text/csv");
+  download(`${activeTab}-${today()}.csv`, "username,profile\n" + list.map(n => `${n},https://www.instagram.com/${n}/`).join("\n"), "text/csv");
 };
-$("#saveSnap").onclick = () => {
-  if(!current) return;
-  const snaps = loadSnaps();
-  const s = { id: String(Date.now()), date: Date.now(), followers: sorted(current.followers), following: sorted(current.following) };
-  snaps.push(s);
-  if(saveSnaps(snaps)){ setMsg("Snapshot saved. Next time, load a fresh download to see who unfollowed you.", "ok"); renderSnaps(); }
-};
-$("#baseSel").onchange = e => { baseId = e.target.value || null; render(); };
-$("#expSnaps").onclick = () => download(`follow-check-backup-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(loadSnaps()), "application/json");
+$("#expSnaps").onclick = () => download(`follow-check-backup-${today()}.json`, JSON.stringify(loadDB()), "application/json");
 $("#impSnapsBtn").onclick = () => $("#impSnaps").click();
 $("#impSnaps").onchange = async e => {
   const f = e.target.files[0]; if(!f) return;
   try{
     const data = JSON.parse(await f.text());
-    if(!Array.isArray(data)) throw 0;
-    const have = loadSnaps(); const ids = new Set(have.map(s => s.id));
-    data.filter(s => s && s.id && Array.isArray(s.followers) && Array.isArray(s.following) && !ids.has(s.id)).forEach(s => have.push(s));
-    saveSnaps(have); renderSnaps(); render(); setMsg("Backup restored.", "ok");
+    const db = loadDB();
+    if(Array.isArray(data)) mergeV1(db, data);
+    else if(data && data.accounts) mergeDB(db, data);
+    else throw 0;
+    saveDB(db); renderAll(); setMsg("Backup restored.", "ok");
   } catch(_){ setMsg("That isn't a Follow Check backup file.", "err"); }
   e.target.value = "";
 };
 
-renderSnaps();
+renderAll();
 
 /* ---------- install hint + offline support ---------- */
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -490,7 +765,7 @@ $("#installDismiss").onclick = () => { $("#installCard").classList.add("hidden")
 if("serviceWorker" in navigator && location.protocol !== "file:"){
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
-window.__fc = { handleFiles, unzipWanted }; // for testing
+window.__fc = { handleFiles, loadDB }; // for testing
 })();
 </script>
 </body>
