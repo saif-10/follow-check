@@ -127,7 +127,7 @@
     <h2>Step 2 · Load the file</h2>
     <div id="drop" class="drop" tabindex="0">
       <strong>Tap to choose the Instagram .zip</strong>
-      <span class="muted small">In the file picker, look under <b>Recents</b>. You can pick several old exports at once. On a computer you can also drop files here.</span>
+      <span class="muted small">If asked, pick <b>Choose Files</b>, then look under <b>Recents</b>. You can pick several old exports at once. On a computer you can also drop files here.</span>
     </div>
     <input id="file" type="file" multiple class="hidden">
     <div id="msg" class="msg"></div>
@@ -575,6 +575,7 @@ function renderBars(){
   const idx = new Map(days.map(d => [d.k, d]));
   cache.events.forEach(e => { const d = idx.get(dayKey(e.ts)); if(d) d[e.type]++; });
   const maxF = Math.max(1, ...days.map(d => d.f)), maxX = Math.max(0, ...days.map(d => d.x));
+  if(!days.some(d => d.f || d.x)){ box.appendChild(el("p", "small muted", `No new followers or unfollows between ${fmtShort(days[0].t)} and ${fmtShort(days.at(-1).t)}.`)); return; }
   const W = 380, L = 26, R = 6, T = 14, B = 22;
   const upH = 70, downH = maxX ? Math.max(24, Math.round(70 * maxX / Math.max(maxF, maxX))) : 0;
   const H = T + upH + downH + B;
